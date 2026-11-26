@@ -105,7 +105,8 @@ TEST_CASE("uci and isready get their acknowledgements", "[uci]") {
 
 TEST_CASE("go reports each depth and ends with the best move", "[uci]") {
     std::string mateInOne = run("position fen 6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1\ngo depth 2\n");
-    CHECK_THAT(mateInOne, StartsWith("info depth 1 score cp "));
+    // The reply to Ra8+ is extended, so even depth 1 sees that there is none.
+    CHECK_THAT(mateInOne, StartsWith("info depth 1 score mate 1 nodes "));
     CHECK_THAT(mateInOne, ContainsSubstring("\ninfo depth 2 score mate 1 nodes "));
     CHECK_THAT(mateInOne, ContainsSubstring(" pv a1a8\n"));
     CHECK_THAT(mateInOne, EndsWith("\nbestmove a1a8\n"));

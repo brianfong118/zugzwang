@@ -94,9 +94,9 @@ TEST_CASE("search without selectivity returns the minimax score", "[search]") {
     }
 }
 
-TEST_CASE("null-move pruning cuts the tree where LMR cannot act", "[search]") {
-    // The root is in check and every other node is too shallow, so nothing is reduced.
-    Position pos = parse("rnbqk1nr/pppp1ppp/8/4p3/1b2P3/3P4/PPP2PPP/RNBQKBNR w KQkq - 1 3");
+TEST_CASE("null-move pruning cuts the tree where nothing else is selective", "[search]") {
+    // Black has three replies to the check, too few for LMR, and no other node is deep enough.
+    Position pos = parse("r1bqkbnr/ppN2ppp/2np4/4p3/4P3/8/PPPP1PPP/R1BQKBNR b KQkq - 0 4");
     CHECK(searchFresh(pos, {.depth = 3}).nodes <
           searchFresh(pos, {.depth = 3, .selective = false}).nodes);
 }
@@ -119,6 +119,13 @@ TEST_CASE("late move reductions cut the tree where no side can pass", "[search]"
           searchFresh(pos, {.depth = 6, .selective = false}).nodes);
 }
 
+TEST_CASE("check extensions find a mate past the nominal depth", "[search]") {
+    // Qg8+ Rxg8 Nf7# smothers the king; at depth 2 no node can be pruned or reduced.
+    Position pos = parse("4r2k/6pp/7N/3Q4/8/8/8/6K1 w - - 0 1");
+    CHECK(searchFresh(pos, {.depth = 2}).score == kMate - 3);
+    CHECK(searchFresh(pos, {.depth = 2, .selective = false}).score < kMateInMaxPly);
+}
+
 TEST_CASE("search sees the recapture beyond its depth", "[search]") {
     // Without quiescence, depth 1 scores Qxd5 a pawn up and never sees exd5.
     SearchInfo info = searchFen("4k3/8/4p3/3p4/8/8/8/3QK3 w - - 0 1", 1);
@@ -136,8 +143,8 @@ TEST_CASE("search finds a mate in one", "[search]") {
 
 TEST_CASE("search finds a mate in two and its pv delivers it", "[search]") {
     Position pos = parse("k7/8/2K5/8/8/8/8/7R w - - 0 1");
-    // Kb6 is a late quiet move here, so LMR finds its mate at depth 7 rather than 4.
-    SearchInfo info = searchFresh(pos, {.depth = 7});
+    // LMR reduces Kb6, a late quiet move, and the extension after Rh8+ gives back one ply.
+    SearchInfo info = searchFresh(pos, {.depth = 5});
     CHECK(info.score == kMate - 3);
     REQUIRE(info.pv.length == 3);
     for (int i = 0; i < info.pv.length; ++i)

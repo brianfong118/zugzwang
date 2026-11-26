@@ -145,7 +145,10 @@ void Searcher::recordQuietCutoff(const Position& pos, Move m, const MoveList& qu
 int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, PvLine& pv,
                       bool nullAllowed) {
     pv.length = 0;
-    if (depth == 0) return quiesce(pos, ply, alpha, beta);
+    bool inCheck = pos.inCheck();
+    // Evasions are few and forced, so answering a check costs no depth.
+    if (limits.selective && inCheck && ply > 0) ++depth;
+    if (depth == 0 || ply >= kMaxPly) return quiesce(pos, ply, alpha, beta);
     ++nodes;
     if (shouldStop()) return 0;
     // The root must return a move even in a drawn position.
@@ -161,7 +164,6 @@ int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, Pv
     }
 
     PvLine childPv;
-    bool inCheck = pos.inCheck();
     // Passing is rarely best, so reaching beta after giving a free move means a real move would.
     if (limits.selective && nullAllowed && ply > 0 && depth >= 2 && !inCheck &&
         hasNonPawnMaterial(pos) && evaluate(pos) >= beta) {
@@ -189,8 +191,8 @@ int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, Pv
 
         // A late quiet move rarely beats alpha, so a shallower null-window search asks first.
         int reduction = 0;
-        if (limits.selective && depth >= 3 && legalMoves > 3 && quiet && !inCheck &&
-            m != killers[ply][0] && m != killers[ply][1] && !pos.inCheck())
+        if (limits.selective && depth >= 3 && legalMoves > 3 && quiet && m != killers[ply][0] &&
+            m != killers[ply][1])
             reduction =
                 std::min(kReductions[std::min(depth, 63)][std::min(legalMoves, 63)], depth - 2);
         int score = 0;
