@@ -146,7 +146,7 @@ void Searcher::recordQuietCutoff(const Position& pos, Move m, const MoveList& qu
 int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, PvLine& pv,
                       bool nullAllowed) {
     pv.length = 0;
-    if (depth == 0) return quiesce(pos, ply, alpha, beta);
+    if (depth == 0 || ply >= kMaxPly) return quiesce(pos, ply, alpha, beta);
     ++nodes;
     if (shouldStop()) return 0;
     // The root must return a move even in a drawn position.
@@ -187,19 +187,27 @@ int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, Pv
         bool quiet = isQuiet(pos, m);
         if (!pos.make(m)) continue;
         ++legalMoves;
+        // A check that keeps its material leaves few replies, so answering it costs no depth.
+        int newDepth = depth - 1;
+        if (limits.selective && pos.inCheck()) {
+            // SEE needs the board before the move, and few moves check, so a check is taken back.
+            pos.unmake(m);
+            bool keepsMaterial = seeGe(pos, m, 0);
+            [[maybe_unused]] bool legal = pos.make(m);
+            newDepth += keepsMaterial;
+        }
 
         // A late quiet move rarely beats alpha, so a shallower null-window search asks first.
         int reduction = 0;
-        if (limits.selective && depth >= 3 && legalMoves > 3 && quiet && !inCheck &&
-            m != killers[ply][0] && m != killers[ply][1] && !pos.inCheck())
+        if (limits.selective && depth >= 3 && legalMoves > 3 && quiet && m != killers[ply][0] &&
+            m != killers[ply][1])
             reduction =
                 std::min(kReductions[std::min(depth, 63)][std::min(legalMoves, 63)], depth - 2);
         int score = 0;
         if (reduction > 0)
-            score =
-                -negamax(pos, depth - 1 - reduction, ply + 1, -alpha - 1, -alpha, childPv, true);
+            score = -negamax(pos, newDepth - reduction, ply + 1, -alpha - 1, -alpha, childPv, true);
         if (reduction == 0 || score > alpha)
-            score = -negamax(pos, depth - 1, ply + 1, -beta, -alpha, childPv, true);
+            score = -negamax(pos, newDepth, ply + 1, -beta, -alpha, childPv, true);
         pos.unmake(m);
         if (stopped) return 0;
 

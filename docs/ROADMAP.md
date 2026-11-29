@@ -34,7 +34,7 @@ Tick items as they land. Versions are git tags created by the user.
 - [x] Null-move pruning
 - [x] Late move reductions
 - [x] Static exchange evaluation (SEE)
-- [ ] Check extensions, gated by SEE; deferred from before SEE, parked on the `check-extensions` branch
+- [x] Check extensions, gated by SEE; deferred until SEE, earlier versions on the `check-extensions` branch
 - [ ] Aspiration windows
 - [ ] TT move ordering, multi-bucket TT
 
@@ -71,6 +71,7 @@ Machines: `PC` is an AMD Ryzen 5 5600X on Windows; `laptop` is the Linux develop
 | 2026-11-25 | Late move reductions: quiet non-killers from the fourth legal move at depth 3+, not in or giving check, R = 0.75 + ln(depth) ln(move)/2.25 capped at depth − 2; null-move baseline 8.5M pinned | PC | 138168 | 8.1M (pinned) |
 | 2026-11-25 | Bench depth raised from 5 to 11, no search change; same build as the row above | PC | 15055075 | 8.0M (pinned) |
 | 2026-11-26 | SEE pruning in quiescence: captures with SEE below 0 skipped, values 100/300/300/500/900; LMR baseline 8.0M pinned | PC | 9524360 | 6.8M (pinned) |
+| 2026-11-28 | Check extensions: one ply for a check with SEE at least 0, decided at the checking move; LMR now reduces late checks and evasions; SEE baseline 6.8M pinned | PC | 12360529 | 6.1M (pinned) |
 
 ## SPRT log
 | Date | Change | Machine | Result | Games | W-L-D | Elo |
@@ -88,3 +89,4 @@ Machines: `PC` is an AMD Ryzen 5 5600X on Windows; `laptop` is the Linux develop
 | 2026-11-26 | Check extensions, checks and evasions still exempt from LMR | PC | Fail (LLR -2.96) | 1728 | 420-567-741 | -29.6 ± 12.3 |
 | 2026-11-26 | Check extensions, late checks and evasions reduced | PC | Inconclusive, rounds ran out (LLR -1.12) | 4000 | 1097-1134-1769 | -3.2 ± 8.1 |
 | 2026-11-26 | Static exchange evaluation, pruning losing captures in quiescence | PC | Pass (LLR 2.98) | 1762 | 579-416-767 | +32.2 ± 11.9 |
+| 2026-11-28 | Check extensions gated by SEE, late checks and evasions reduced | PC | Pass (LLR 2.94), resumed past the 4,000-game cap at LLR 1.58 | 5100 | 1525-1346-2229 | +12.2 ± 7.1 |

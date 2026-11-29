@@ -95,7 +95,7 @@ TEST_CASE("search without selectivity returns the minimax score", "[search]") {
 }
 
 TEST_CASE("null-move pruning cuts the tree where LMR and SEE cannot act", "[search]") {
-    // White's lone king is in check, so SEE prunes nothing and LMR reduces nothing.
+    // White's lone king has three replies, too few for LMR, and SEE has nothing to prune.
     Position pos = parse("6k1/8/8/8/8/8/8/2r1K3 w - - 0 1");
     CHECK(searchFresh(pos, {.depth = 3}).nodes <
           searchFresh(pos, {.depth = 3, .selective = false}).nodes);
@@ -120,10 +120,24 @@ TEST_CASE("late move reductions cut the tree where no side can pass", "[search]"
 }
 
 TEST_CASE("quiescence skips captures that lose the exchange", "[search]") {
-    // At depth 1 null-move pruning and LMR cannot act, so only quiescence's pruning differs.
+    // At depth 1 null-move pruning and LMR cannot act, and White has no check to extend.
     Position pos = parse(kKiwipete);
     CHECK(searchFresh(pos, {.depth = 1}).nodes <
           searchFresh(pos, {.depth = 1, .selective = false}).nodes);
+}
+
+TEST_CASE("check extensions find a mate past the nominal depth", "[search]") {
+    // Depth 1 answers Ra8+ only if the reply is extended, and quiescence scores no mates.
+    Position pos = parse("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1");
+    CHECK(searchFresh(pos, {.depth = 1}).score == kMate - 1);
+    CHECK(searchFresh(pos, {.depth = 1, .selective = false}).score < kMateInMaxPly);
+}
+
+TEST_CASE("a check that SEE says loses material is not extended", "[search]") {
+    // Qg7 mates, since the rook is pinned and the knight guards g7, but SEE lets the rook take.
+    Position pos = parse("R5rk/Q7/8/5N2/8/8/8/2K5 w - - 0 1");
+    CHECK(searchFresh(pos, {.depth = 1}).score < kMateInMaxPly);
+    CHECK(searchFresh(pos, {.depth = 2}).score == kMate - 1);
 }
 
 TEST_CASE("search sees the recapture beyond its depth", "[search]") {
@@ -143,8 +157,8 @@ TEST_CASE("search finds a mate in one", "[search]") {
 
 TEST_CASE("search finds a mate in two and its pv delivers it", "[search]") {
     Position pos = parse("k7/8/2K5/8/8/8/8/7R w - - 0 1");
-    // Kb6 is a late quiet move here, so LMR finds its mate at depth 7 rather than 4.
-    SearchInfo info = searchFresh(pos, {.depth = 7});
+    // LMR reduces Kb6, a late quiet move, and the extension after Rh8+ gives back one ply.
+    SearchInfo info = searchFresh(pos, {.depth = 5});
     CHECK(info.score == kMate - 3);
     REQUIRE(info.pv.length == 3);
     for (int i = 0; i < info.pv.length; ++i)
