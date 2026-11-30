@@ -39,6 +39,9 @@ class Move {
     std::uint16_t bits_;
 };
 
+// a1a1, which no generated move equals, so it never matches a move in a list.
+inline constexpr Move kNoMove(kA1, kA1);
+
 inline std::string toUci(Move m) {
     std::string s = squareName(m.from()) + squareName(m.to());
     if (m.isPromotion()) s += "nbrq"[m.promotionType() - kKnight];

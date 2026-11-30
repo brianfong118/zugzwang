@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <initializer_list>
+#include <optional>
 #include <stop_token>
 #include <string_view>
 #include <utility>
@@ -29,6 +30,10 @@ SearchInfo searchFen(std::string_view fen, int depth) {
     SearchInfo info = searchFresh(pos, {.depth = depth});
     CHECK(pos.fen() == fen);
     return info;
+}
+
+Move pvMove(const SearchInfo& info, int ply) {
+    return ply < info.pv.length ? info.pv.moves[ply] : kNoMove;
 }
 
 bool hasLegalMove(Position& pos) {
@@ -202,6 +207,65 @@ TEST_CASE("a second search reuses what the first stored", "[search]") {
     SearchInfo second = search(pos, {.depth = 4}, tt);
     CHECK(second.nodes < first.nodes);
     CHECK(second.pv.length > 0);
+}
+
+TEST_CASE("the root stores the move it plays", "[search]") {
+    TranspositionTable tt(1);
+    Position pos = parse(kKiwipete);
+    SearchInfo info = search(pos, {.depth = 4}, tt);
+    std::optional<TranspositionTable::Entry> entry = tt.probe(pos.key());
+    REQUIRE(entry);
+    REQUIRE(info.pv.length > 0);
+    CHECK(entry->move == info.pv.moves[0]);
+}
+
+TEST_CASE("a node that fails low keeps the move stored for its position", "[search]") {
+    // h8h8 is never generated, so only a store that keeps the slot's move leaves it there.
+    constexpr Move kMarker(kH8, kH8);
+    // At 64 MB no two positions within two plies of the start share a slot, so none evicts another.
+    TranspositionTable tt(64);
+    Position pos = parse(Position::kStartFen);
+    std::vector<Key> grandchildren;
+    for (Move m : generateMoves(pos)) {
+        if (!pos.make(m)) continue;
+        for (Move reply : generateMoves(pos)) {
+            if (!pos.make(reply)) continue;
+            grandchildren.push_back(pos.key());
+            tt.store(pos.key(), 0, 0, kNoBound, kMarker);
+            pos.unmake(reply);
+        }
+        pos.unmake(m);
+    }
+
+    // Quiescence below ply 2 never stores, and grandchildren under a refuted move fail low.
+    search(pos, {.depth = 3, .selective = false}, tt);
+    int failedLow = 0;
+    for (Key key : grandchildren) {
+        std::optional<TranspositionTable::Entry> entry = tt.probe(key);
+        if (!entry || entry->depth == 0) continue;
+        CAPTURE(entry->bound);
+        failedLow += entry->bound == kUpperBound;
+        CHECK((entry->move == kMarker) == (entry->bound == kUpperBound));
+    }
+    CHECK(failedLow > 0);
+}
+
+TEST_CASE("the move in the table is searched first, at the root and below it", "[search]") {
+    // Ra8 and Rf8 both mate and Ra8 is generated first; the pv keeps whichever is searched first.
+    Position mates = parse("7k/6pp/8/8/2B5/8/8/R4RK1 w - - 0 1");
+    // Black's only legal move is Kh8, which reaches the same position one ply below the root.
+    Position before = parse("6k1/6pp/8/8/2B5/8/8/R4RK1 b - - 0 1");
+    CHECK(pvMove(searchFresh(mates, {.depth = 1}), 0) == Move(kA1, kA8));
+    CHECK(pvMove(searchFresh(before, {.depth = 2}), 1) == Move(kA1, kA8));
+
+    // Depth 0 is never enough to end a node, so the entry can only change the order.
+    auto searchWithRf8Stored = [&](Position& pos, int depth) {
+        TranspositionTable tt(1);
+        tt.store(mates.key(), 0, 0, kUpperBound, Move(kF1, kF8));
+        return search(pos, {.depth = depth}, tt);
+    };
+    CHECK(pvMove(searchWithRf8Stored(mates, 1), 0) == Move(kF1, kF8));
+    CHECK(pvMove(searchWithRf8Stored(before, 2), 1) == Move(kF1, kF8));
 }
 
 TEST_CASE("a root with no legal move scores mate or stalemate and has no pv", "[search]") {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "move.h"
 #include "types.h"
 
 #include <algorithm>
@@ -24,6 +25,7 @@ class TranspositionTable {
         std::int16_t score = 0;
         std::uint8_t depth = 0;
         Bound bound = kNoBound;
+        Move move = kNoMove;
     };
     // Four entries fill a cache line exactly, so no probe straddles two.
     static_assert(sizeof(Entry) == 16);
@@ -39,8 +41,11 @@ class TranspositionTable {
         return entry;
     }
 
-    void store(Key key, int score, int depth, Bound bound) {
-        entries_[index(key)] = {key, std::int16_t(score), std::uint8_t(depth), bound};
+    // A node that failed low found no best move, so the one known for its position stays.
+    void store(Key key, int score, int depth, Bound bound, Move move) {
+        Entry& entry = entries_[index(key)];
+        if (move == kNoMove && entry.key == key) move = entry.move;
+        entry = {key, std::int16_t(score), std::uint8_t(depth), bound, move};
     }
 
     void clear() { std::ranges::fill(entries_, Entry{}); }

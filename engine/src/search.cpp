@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -40,6 +41,7 @@ const ReductionTable kReductions = [] {
 constexpr int kSecondKillerScore = kMaxHistory + 1;
 constexpr int kFirstKillerScore = kMaxHistory + 2;
 constexpr int kNoisyScore = kMaxHistory + 3;
+constexpr int kTtMoveScore = std::numeric_limits<int>::max();
 
 // Neither a capture nor a queen promotion, so quiescence never searches it.
 bool isQuiet(const Position& pos, Move m) {
@@ -89,7 +91,7 @@ struct Searcher {
     History history{};
 
     bool shouldStop();
-    MoveScores scoreMoves(const Position& pos, const MoveList& moves, int ply) const;
+    MoveScores scoreMoves(const Position& pos, const MoveList& moves, int ply, Move ttMove) const;
     void recordQuietCutoff(const Position& pos, Move m, const MoveList& quietsTried, int depth,
                            int ply);
     int negamax(Position& pos, int depth, int ply, int alpha, int beta, PvLine& pv,
@@ -108,12 +110,16 @@ bool Searcher::shouldStop() {
 }
 
 // A killer refuted a sibling of this node, which is better evidence than history's averages.
-MoveScores Searcher::scoreMoves(const Position& pos, const MoveList& moves, int ply) const {
+MoveScores Searcher::scoreMoves(const Position& pos, const MoveList& moves, int ply,
+                                Move ttMove) const {
     MoveScores scores;
     int i = 0;
     for (Move m : moves) {
         int score;
-        if (!isQuiet(pos, m))
+        // It was best, or cut off, when this same position was searched before.
+        if (m == ttMove)
+            score = kTtMoveScore;
+        else if (!isQuiet(pos, m))
             score = kNoisyScore + mvvLva(pos, m);
         else if (m == killers[ply][0])
             score = kFirstKillerScore;
@@ -153,8 +159,8 @@ int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, Pv
     if (ply > 0 && pos.isDraw(ply)) return 0;
 
     // Only a bound outside the window ends a node, so the root and every pv node are searched.
-    std::optional<TranspositionTable::Entry> entry = ply > 0 ? tt.probe(pos.key()) : std::nullopt;
-    if (entry && entry->depth >= depth) {
+    std::optional<TranspositionTable::Entry> entry = tt.probe(pos.key());
+    if (entry && ply > 0 && entry->depth >= depth) {
         int score = scoreFromTt(entry->score, ply);
         if ((entry->bound & kLowerBound && score >= beta) ||
             (entry->bound & kUpperBound && score <= alpha))
@@ -178,8 +184,9 @@ int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, Pv
 
     int originalAlpha = alpha;
     int best = -kInfinity;
+    Move bestMove = kNoMove;
     MoveList moves = generateMoves(pos);
-    MoveScores scores = scoreMoves(pos, moves, ply);
+    MoveScores scores = scoreMoves(pos, moves, ply, entry ? entry->move : kNoMove);
     MoveList quietsTried;
     int legalMoves = 0;
     for (int i = 0; i < moves.size(); ++i) {
@@ -215,6 +222,7 @@ int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, Pv
             best = score;
             if (score > alpha) {
                 alpha = score;
+                bestMove = m;
                 pv.moves[0] = m;
                 std::copy_n(childPv.moves.begin(), childPv.length, pv.moves.begin() + 1);
                 pv.length = childPv.length + 1;
@@ -231,7 +239,7 @@ int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, Pv
     if (best == -kInfinity) best = inCheck ? -kMate + ply : 0;
 
     Bound bound = best >= beta ? kLowerBound : best > originalAlpha ? kExactBound : kUpperBound;
-    tt.store(pos.key(), scoreToTt(best, ply), depth, bound);
+    tt.store(pos.key(), scoreToTt(best, ply), depth, bound, bestMove);
     return best;
 }
 
@@ -247,7 +255,7 @@ int Searcher::quiesce(Position& pos, int ply, int alpha, int beta) {
     alpha = std::max(alpha, best);
 
     MoveList moves = generateNoisy(pos);
-    MoveScores scores = scoreMoves(pos, moves, ply);
+    MoveScores scores = scoreMoves(pos, moves, ply, kNoMove);
     for (int i = 0; i < moves.size(); ++i) {
         Move m = pickNext(moves, scores, i);
         // A capture that loses the exchange on its square almost never beats standing pat.
