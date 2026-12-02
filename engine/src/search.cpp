@@ -38,6 +38,9 @@ const ReductionTable kReductions = [] {
     return table;
 }();
 
+constexpr int kAspirationDepth = 4;
+constexpr int kAspirationMargin = 25;
+
 constexpr int kSecondKillerScore = kMaxHistory + 1;
 constexpr int kFirstKillerScore = kMaxHistory + 2;
 constexpr int kNoisyScore = kMaxHistory + 3;
@@ -308,8 +311,30 @@ SearchInfo search(Position& pos, const SearchLimits& limits, TranspositionTable&
     SearchInfo info;
     for (int d = 1; d <= std::min(limits.depth, kMaxPly); ++d) {
         searcher.canStop = d > 1;
+        // A margin in centipawns means nothing next to a mate's distance.
+        bool windowed = d >= kAspirationDepth && std::abs(info.score) < kMateInMaxPly;
+        int margin = kAspirationMargin;
+        int alpha = windowed ? info.score - margin : -kInfinity;
+        int beta = windowed ? info.score + margin : kInfinity;
         PvLine pv;
-        int score = searcher.negamax(pos, d, 0, -kInfinity, kInfinity, pv, true);
+        int score = 0;
+        while (true) {
+            score = searcher.negamax(pos, d, 0, alpha, beta, pv, true);
+            if (searcher.stopped) break;
+            bool mate = std::abs(score) >= kMateInMaxPly;
+            // Fail-soft scores lie beyond the bound they fail, so the new bound starts from them.
+            if (score <= alpha) {
+                beta = (alpha + beta) / 2;
+                alpha = mate ? -kInfinity : std::max(score - margin, -kInfinity);
+            } else if (score >= beta) {
+                // A stop before the re-search ends plays this move, which beat every earlier one.
+                info = {d, score, searcher.nodes, pv};
+                beta = mate ? kInfinity : std::min(score + margin, kInfinity);
+            } else {
+                break;
+            }
+            margin *= 2;
+        }
         if (searcher.stopped) break;
 
         info = {d, score, searcher.nodes, pv};

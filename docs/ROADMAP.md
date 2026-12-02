@@ -36,7 +36,7 @@ Tick items as they land. Versions are git tags created by the user.
 - [x] Static exchange evaluation (SEE)
 - [x] Check extensions, gated by SEE; deferred until SEE, earlier versions on the `check-extensions` branch
 - [x] TT move ordering; split from the multi-bucket TT and moved ahead of aspiration windows
-- [ ] Aspiration windows
+- [x] Aspiration windows
 - [ ] Multi-bucket TT
 
 ## v2 — NNUE
@@ -76,6 +76,7 @@ Machines: `PC` is an AMD Ryzen 5 5600X on Windows; `laptop` is the Linux develop
 | 2026-11-26 | SEE pruning in quiescence: captures with SEE below 0 skipped, values 100/300/300/500/900; LMR baseline 8.0M pinned | PC | 9524360 | 6.8M (pinned) |
 | 2026-11-28 | Check extensions: one ply for a check with SEE at least 0, decided at the checking move; LMR now reduces late checks and evasions; SEE baseline 6.8M pinned | PC | 12360529 | 6.1M (pinned) |
 | 2026-11-29 | TT move ordering: each entry keeps its best move, fail-low stores keep the slot's move, the move is ranked first in the generated list, root included; check-extension baseline 6.1M pinned | PC | 3162860 | 6.0M (pinned) |
+| 2026-12-01 | Aspiration windows: from depth 4, 25 either side of the previous score; a fail moves its bound to the fail-soft score ∓ the margin, which doubles, and a fail low brings beta to the window's middle; full window around mates; TT-move baseline 6.0M pinned | PC | 3027428 | 5.9M (pinned) |
 
 ## SPRT log
 | Date | Change | Machine | Result | Games | W-L-D | Elo |
@@ -95,3 +96,4 @@ Machines: `PC` is an AMD Ryzen 5 5600X on Windows; `laptop` is the Linux develop
 | 2026-11-26 | Static exchange evaluation, pruning losing captures in quiescence | PC | Pass (LLR 2.98) | 1762 | 579-416-767 | +32.2 ± 11.9 |
 | 2026-11-28 | Check extensions gated by SEE, late checks and evasions reduced | PC | Pass (LLR 2.94), resumed past the 4,000-game cap at LLR 1.58 | 5100 | 1525-1346-2229 | +12.2 ± 7.1 |
 | 2026-11-29 | TT move ordering | PC | Pass (LLR 2.96) | 368 | 251-16-101 | +262.6 ± 34.0 |
+| 2026-12-01 | Aspiration windows | PC | Pass (LLR 2.95) | 722 | 278-111-333 | +81.8 ± 18.9 |

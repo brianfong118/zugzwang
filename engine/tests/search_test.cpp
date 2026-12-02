@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <initializer_list>
 #include <optional>
 #include <stop_token>
@@ -44,6 +45,18 @@ bool hasLegalMove(Position& pos) {
         }
     }
     return false;
+}
+
+bool pvEndsInMate(Position pos, const PvLine& pv) {
+    for (int i = 0; i < pv.length; ++i)
+        if (!pos.make(pv.moves[i])) return false;
+    return pos.inCheck() && !hasLegalMove(pos);
+}
+
+std::vector<SearchInfo> reports(Position& pos, const SearchLimits& limits) {
+    std::vector<SearchInfo> infos;
+    searchFresh(pos, limits, {}, [&](const SearchInfo& info) { infos.push_back(info); });
+    return infos;
 }
 
 // Standing pat or the best capture, with every capture searched.
@@ -313,12 +326,76 @@ TEST_CASE("a stop request ends an otherwise unlimited search", "[search]") {
     CHECK(info.pv.length > 0);
 }
 
-TEST_CASE("a node limit discards the iteration it interrupts", "[search]") {
+TEST_CASE("a node limit at a depth's first node discards that depth", "[search]") {
     Position pos = parse(Position::kStartFen);
     SearchInfo full = searchFresh(pos, {.depth = 3});
     SearchInfo limited = searchFresh(pos, {.nodes = full.nodes + 1});
     CHECK(limited.depth == 3);
     CHECK(limited.nodes == full.nodes);
+}
+
+// Depth 4 scores Qd3 a queen up, and depth 5 finds that only Qb2 mates in two.
+constexpr std::string_view kMateAppears = "8/8/8/8/8/2Q2K2/8/3k4 w - - 0 1";
+// Depth 4 scores Kh5 a queen down, and depth 5 finds that every move is mated.
+constexpr std::string_view kMatedAppears = "8/8/5k1K/8/8/8/8/q7 w - - 0 1";
+// Turns a window that never reaches a mate's score into a missing depth, not a hang.
+constexpr std::uint64_t kNodeCap = 100'000;
+
+TEST_CASE("a root fail high is searched again until its mate is exact", "[search]") {
+    Position pos = parse(kMateAppears);
+    std::vector<SearchInfo> infos = reports(pos, {.depth = 5, .nodes = kNodeCap});
+    REQUIRE(infos.size() == 5);
+    REQUIRE(infos[3].score < kMateInMaxPly);
+    CHECK(infos[4].depth == 5);
+    CHECK(infos[4].score == kMate - 3);
+    // A fail high's pv stops at the move that failed high.
+    CHECK(infos[4].pv.length == 3);
+    CHECK(pvEndsInMate(pos, infos[4].pv));
+}
+
+TEST_CASE("a root fail low is searched again until its mate is exact", "[search]") {
+    Position pos = parse(kMatedAppears);
+    std::vector<SearchInfo> infos = reports(pos, {.depth = 5, .nodes = kNodeCap});
+    REQUIRE(infos.size() == 5);
+    REQUIRE(infos[3].score > -kMateInMaxPly);
+    CHECK(infos[4].depth == 5);
+    CHECK(infos[4].score == -kMate + 6);
+    // A fail low has no pv, and a root without one would end the search.
+    CHECK(infos[4].pv.length == 6);
+    CHECK(pvEndsInMate(pos, infos[4].pv));
+}
+
+// A mate after a depth without one fails the window, so depth 5's last node is in a re-search.
+TEST_CASE("a stop during the re-search after a fail high plays the move that failed high",
+          "[search]") {
+    Position pos = parse(kMateAppears);
+    std::vector<SearchInfo> infos = reports(pos, {.depth = 5, .nodes = kNodeCap});
+    REQUIRE(infos.size() == 5);
+    REQUIRE(infos[3].score < kMateInMaxPly);
+    REQUIRE(infos[4].score >= kMateInMaxPly);
+    REQUIRE(pvMove(infos[3], 0) == Move(kC3, kD3));
+    REQUIRE(pvMove(infos[4], 0) == Move(kC3, kB2));
+
+    SearchInfo stopped = searchFresh(pos, {.nodes = infos[4].nodes});
+    CHECK(stopped.depth == 5);
+    CHECK(stopped.score >= kMateInMaxPly);
+    CHECK(pvMove(stopped, 0) == Move(kC3, kB2));
+}
+
+TEST_CASE("a stop during the re-search after a fail low plays the previous depth's move",
+          "[search]") {
+    Position pos = parse(kMatedAppears);
+    std::vector<SearchInfo> infos = reports(pos, {.depth = 5, .nodes = kNodeCap});
+    REQUIRE(infos.size() == 5);
+    REQUIRE(infos[3].score > -kMateInMaxPly);
+    REQUIRE(infos[4].score <= -kMateInMaxPly);
+    REQUIRE(pvMove(infos[3], 0) == Move(kH6, kH5));
+    REQUIRE(pvMove(infos[4], 0) == Move(kH6, kH7));
+
+    SearchInfo stopped = searchFresh(pos, {.nodes = infos[4].nodes});
+    CHECK(stopped.depth == 4);
+    CHECK(stopped.score == infos[3].score);
+    CHECK(pvMove(stopped, 0) == Move(kH6, kH5));
 }
 
 TEST_CASE("a hard time limit ends an otherwise unlimited search", "[search]") {

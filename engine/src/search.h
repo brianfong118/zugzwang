@@ -28,7 +28,7 @@ struct PvLine {
     int length = 0;
 };
 
-// One completed iteration, scored for the side to move. The pv is empty if it has no legal move.
+// The last completed depth, or a fail high a stop cut short. No legal move leaves the pv empty.
 struct SearchInfo {
     int depth = 0;
     int score = 0;
