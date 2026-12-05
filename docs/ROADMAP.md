@@ -59,6 +59,7 @@ Machines: `PC` is an AMD Ryzen 5 5600X on Windows; `laptop` is the Linux develop
 | 2026-11-28 | v1.x: static exchange evaluation | PC | 2161 (33 games) | 2093 (31 games) | – (unplayed) |
 | 2026-11-29 | v1.x: check extensions | PC | 2165 (35 games) | 2099 (30 games) | – (unplayed) |
 | 2026-12-01 | v1.x: TT move ordering | PC | 2211 (31 games) | 2124 (38 games) | – (unplayed) |
+| 2026-12-03 | v1.x: aspiration windows | PC | 2267 (30 games) | 2161 (51 games) | – (unplayed) |
 
 ## Bench log
 | Date | Change | Machine | Nodes | NPS |

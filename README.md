@@ -4,7 +4,7 @@
 
 A UCI chess engine in C++20, being built one measured milestone at a time. The goal is a bot on Lichess with hand-crafted evaluation, then a self-trained NNUE.
 
-**Status: v1.0.** It searches with move ordering and quiescence, evaluates with PeSTO's tapered piece-square tables, and plays on Lichess as [zugzwang_bot](https://lichess.org/@/zugzwang_bot) through lichess-bot. Every change meant to gain strength passed an SPRT against the build before it; the results are in the [roadmap](docs/ROADMAP.md). v1.x adds a transposition table and pruning, one measured change at a time. The transposition table, whose stored best move is searched first, killer and history move ordering, null-move pruning, late move reductions, static exchange evaluation and check extensions are in, and with them the bot's ratings settled at 2211 bullet and 2124 blitz.
+**Status: v1.0.** It searches with move ordering and quiescence, evaluates with PeSTO's tapered piece-square tables, and plays on Lichess as [zugzwang_bot](https://lichess.org/@/zugzwang_bot) through lichess-bot. Every change meant to gain strength passed an SPRT against the build before it; the results are in the [roadmap](docs/ROADMAP.md). v1.x adds a transposition table and pruning, one measured change at a time. The transposition table, whose stored best move is searched first, killer and history move ordering, null-move pruning, late move reductions, static exchange evaluation, check extensions and aspiration windows are in, and with them the bot's ratings settled at 2267 bullet and 2161 blitz.
 
 ## Verified move generation
 
