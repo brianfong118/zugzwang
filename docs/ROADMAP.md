@@ -37,7 +37,7 @@ Tick items as they land. Versions are git tags created by the user.
 - [x] Check extensions, gated by SEE; deferred until SEE, earlier versions on the `check-extensions` branch
 - [x] TT move ordering; split from the multi-bucket TT and moved ahead of aspiration windows
 - [x] Aspiration windows
-- [ ] Multi-bucket TT
+- [x] Multi-bucket TT
 
 ## v2 — NNUE
 - [ ] Self-play data generation (position, search score, result) from the best v1.x build
@@ -78,6 +78,7 @@ Machines: `PC` is an AMD Ryzen 5 5600X on Windows; `laptop` is the Linux develop
 | 2026-11-28 | Check extensions: one ply for a check with SEE at least 0, decided at the checking move; LMR now reduces late checks and evasions; SEE baseline 6.8M pinned | PC | 12360529 | 6.1M (pinned) |
 | 2026-11-29 | TT move ordering: each entry keeps its best move, fail-low stores keep the slot's move, the move is ranked first in the generated list, root included; check-extension baseline 6.1M pinned | PC | 3162860 | 6.0M (pinned) |
 | 2026-12-01 | Aspiration windows: from depth 4, 25 either side of the previous score; a fail moves its bound to the fail-soft score ∓ the margin, which doubles, and a fail low brings beta to the window's middle; full window around mates; TT-move baseline 6.0M pinned | PC | 3027428 | 5.9M (pinned) |
+| 2026-12-05 | Multi-bucket TT: still 64 MB, buckets of four 16-byte entries in one 64-byte cache line, full key; a new position takes an empty slot, else evicts an earlier search's entry, else the shallowest; a bound more than 3 plies shallower than this search's entry for the position is dropped; aspiration baseline 6.0M pinned | PC | 3036750 | 5.9M (pinned) |
 
 ## SPRT log
 | Date | Change | Machine | Result | Games | W-L-D | Elo |
@@ -98,3 +99,5 @@ Machines: `PC` is an AMD Ryzen 5 5600X on Windows; `laptop` is the Linux develop
 | 2026-11-28 | Check extensions gated by SEE, late checks and evasions reduced | PC | Pass (LLR 2.94), resumed past the 4,000-game cap at LLR 1.58 | 5100 | 1525-1346-2229 | +12.2 ± 7.1 |
 | 2026-11-29 | TT move ordering | PC | Pass (LLR 2.96) | 368 | 251-16-101 | +262.6 ± 34.0 |
 | 2026-12-01 | Aspiration windows | PC | Pass (LLR 2.95) | 722 | 278-111-333 | +81.8 ± 18.9 |
+| 2026-12-05 | Multi-bucket TT: four entries per cache line, earlier searches' entries replaced first, then the shallowest | PC | Inconclusive, rounds ran out (LLR -1.00) | 4000 | 976-1004-2020 | -2.4 ± 7.4 |
+| 2026-12-05 | Multi-bucket TT, both builds with a 2 MB table, so one search makes about as many stores as a Lichess blitz move at 64 MB | PC | Pass (LLR 2.97) | 1020 | 336-181-503 | +53.2 ± 15.3 |

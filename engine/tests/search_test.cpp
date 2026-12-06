@@ -232,11 +232,23 @@ TEST_CASE("the root stores the move it plays", "[search]") {
     CHECK(entry->move == info.pv.moves[0]);
 }
 
+TEST_CASE("each search writes under a new generation", "[search]") {
+    TranspositionTable tt(1);
+    Position pos = parse(kKiwipete);
+    search(pos, {.depth = 2}, tt);
+    std::optional<TranspositionTable::Entry> first = tt.probe(pos.key());
+    search(pos, {.depth = 2}, tt);
+    std::optional<TranspositionTable::Entry> second = tt.probe(pos.key());
+    REQUIRE(first);
+    REQUIRE(second);
+    CHECK(second->generation != first->generation);
+}
+
 TEST_CASE("a node that fails low keeps the move stored for its position", "[search]") {
     // h8h8 is never generated, so only a store that keeps the slot's move leaves it there.
     constexpr Move kMarker(kH8, kH8);
-    // At 64 MB no two positions within two plies of the start share a slot, so none evicts another.
-    TranspositionTable tt(64);
+    // No bucket holds more than two of the positions within two plies of the start, so none goes.
+    TranspositionTable tt(1);
     Position pos = parse(Position::kStartFen);
     std::vector<Key> grandchildren;
     for (Move m : generateMoves(pos)) {

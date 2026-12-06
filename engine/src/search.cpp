@@ -307,6 +307,8 @@ SearchInfo search(Position& pos, const SearchLimits& limits, TranspositionTable&
                   std::stop_token stop, const SearchReport& report) {
     // A copied Position keeps no spare history, and make must not allocate mid-search.
     pos.reserveHistory(kMaxPly);
+    // What earlier searches stored is still read, but is now replaced before this search's entries.
+    tt.newSearch();
     Searcher searcher{limits, tt, stop};
     SearchInfo info;
     for (int d = 1; d <= std::min(limits.depth, kMaxPly); ++d) {
